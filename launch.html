@@ -37,7 +37,7 @@
       // user/ scopes: the signed-in provider can search across patients.
       // No launch/patient: this tool searches many patients, so the sandbox
       // must not lock the session to one patient.
-      scope: "openid fhirUser user/Patient.read user/AllergyIntolerance.read user/MedicationRequest.read",
+      scope: "openid fhirUser user/Patient.read user/AllergyIntolerance.read user/MedicationRequest.read user/Condition.read user/Observation.read",
       // Must be this app's index.html. fhir-client turns the relative URL
       // into the full GitHub Pages URL before sending it.
       redirectUri: "index.html",

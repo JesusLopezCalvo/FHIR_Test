@@ -9,30 +9,42 @@
     :root { --border: #b8c2cc; --ink: #1b2733; --muted: #4a5663; --accent: #1f5f99; --error: #8a1f1f; }
     * { box-sizing: border-box; }
     body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); margin: 0; line-height: 1.5; font-size: 1rem; }
-    main { max-width: 64rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    main { max-width: 72rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
     header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0.5rem; border-bottom: 2px solid var(--ink); margin-bottom: 1.25rem; }
     h1 { margin: 0 0 0.5rem; font-size: 1.6rem; }
     h2 { font-size: 1.15rem; margin: 0 0 0.75rem; }
+    h3 { font-size: 1rem; margin: 1.25rem 0 0.5rem; }
     section.panel { border: 1px solid var(--border); border-radius: 6px; padding: 1rem; margin-bottom: 1.25rem; }
-    .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.75rem; }
+    .filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.75rem; }
+    .filter { border: 1px solid var(--border); border-radius: 4px; padding: 0.5rem; background: #f8fafb; }
+    .filter-top { display: flex; justify-content: space-between; align-items: start; gap: 0.5rem; }
     label { display: block; font-weight: 600; margin-bottom: 0.25rem; }
     .hint { display: block; font-weight: 400; color: var(--muted); font-size: 0.85rem; }
-    input { width: 100%; font: inherit; padding: 0.45rem 0.5rem; border: 1px solid #7a8794; border-radius: 4px; }
+    input, select { width: 100%; font: inherit; padding: 0.45rem 0.5rem; border: 1px solid #7a8794; border-radius: 4px; background: #fff; }
     button { font: inherit; padding: 0.5rem 1rem; border-radius: 4px; border: 1px solid var(--accent); cursor: pointer; }
     button.primary { background: var(--accent); color: #fff; }
     button.secondary { background: #fff; color: var(--accent); }
+    button.remove { padding: 0.1rem 0.5rem; font-size: 0.85rem; border-color: #7a8794; background: #fff; color: var(--ink); }
+    button.link { border: 0; background: none; padding: 0; color: var(--accent); text-decoration: underline; text-align: left; font-weight: 600; }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
-    input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid #f2b705; outline-offset: 2px; }
+    input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid #f2b705; outline-offset: 2px; }
+    .add-filter { display: flex; gap: 0.5rem; align-items: end; flex-wrap: wrap; margin-bottom: 0.75rem; }
+    .add-filter > div { min-width: 14rem; }
     .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 1rem; }
     .output-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
-    .table-wrap { overflow-x: auto; margin-top: 0.75rem; }
-    table { border-collapse: collapse; width: 100%; min-width: 48rem; font-size: 0.95rem; }
+    .table-wrap { overflow-x: auto; margin-top: 0.5rem; }
+    table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+    #results { min-width: 64rem; }
     th, td { border: 1px solid var(--border); padding: 0.45rem 0.55rem; text-align: left; vertical-align: top; }
-    th { background: #eef2f5; }
+    thead th { background: #eef2f5; }
     tbody tr:nth-child(even) { background: #f8fafb; }
+    dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1rem; margin: 0; }
+    dl.facts dt { font-weight: 600; }
+    dl.facts dd { margin: 0; }
     .muted { color: var(--muted); }
     .error { color: var(--error); font-weight: 600; }
     .error::before { content: "Error: "; }
+    @media (max-width: 30rem) { dl.facts { grid-template-columns: 1fr; } dl.facts dd { margin-bottom: 0.4rem; } }
   </style>
 </head>
 <body>
@@ -43,39 +55,26 @@
     </header>
 
     <section id="signed-out">
-      <p>Search patients in the SMART sandbox by demographics, allergy, or medication, then export the results to CSV for a Power BI quality-improvement dashboard. Sign in as a provider to start.</p>
+      <p>Search patients in the SMART sandbox by demographics, condition, allergy, or medication, open a patient's record, and export results to CSV for a Power BI quality-improvement dashboard. Sign in as a provider to start.</p>
       <ul>
         <li><a href="./launch.html">Sign in</a></li>
         <li><a href="./health.html">Health check</a></li>
       </ul>
     </section>
 
+    <!-- Search view -->
     <div id="tool" hidden>
       <section class="panel" aria-labelledby="filters-title">
         <h2 id="filters-title">Filters</h2>
-        <form id="search-form" novalidate>
-          <div class="filters">
-            <div>
-              <label for="f-name">Name <span class="hint">Any part of the name</span></label>
-              <input id="f-name" name="name" type="text" autocomplete="off">
-            </div>
-            <div>
-              <label for="f-year">Year of DOB <span class="hint">4 digits, e.g. 1963</span></label>
-              <input id="f-year" name="year" type="text" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off">
-            </div>
-            <div>
-              <label for="f-city">City <span class="hint">e.g. Boston</span></label>
-              <input id="f-city" name="city" type="text" autocomplete="off">
-            </div>
-            <div>
-              <label for="f-allergy">Allergy <span class="hint">Text, e.g. peanut</span></label>
-              <input id="f-allergy" name="allergy" type="text" autocomplete="off">
-            </div>
-            <div>
-              <label for="f-med">Medication <span class="hint">Text, e.g. lisinopril</span></label>
-              <input id="f-med" name="medication" type="text" autocomplete="off">
-            </div>
+        <div class="add-filter">
+          <div>
+            <label for="add-filter">Add filter</label>
+            <select id="add-filter"></select>
           </div>
+        </div>
+        <form id="search-form" novalidate>
+          <div class="filters" id="filter-list"></div>
+          <p id="no-filters" class="muted" hidden>No filters yet. Choose one from "Add filter".</p>
           <div class="actions">
             <button type="submit" class="primary" id="search-btn">Search</button>
             <button type="button" class="secondary" id="clear-btn">Clear</button>
@@ -88,26 +87,45 @@
           <h2 id="output-title">Output</h2>
           <button type="button" class="secondary" id="export-btn" disabled>Export to CSV</button>
         </div>
-        <p id="status" class="muted" role="status" aria-live="polite">Enter at least one filter and select Search.</p>
+        <p id="status" class="muted" role="status" aria-live="polite">Add at least one filter, fill it in, and select Search.</p>
         <p id="search-error" class="error" role="alert" hidden></p>
         <div class="table-wrap">
           <table id="results" hidden>
-            <caption class="muted" style="text-align:left; padding-bottom:0.4rem;">Patients matching all filters</caption>
-            <thead>
-              <tr>
-                <th scope="col">Name</th>
-                <th scope="col">Gender</th>
-                <th scope="col">Year of birth</th>
-                <th scope="col">City</th>
-                <th scope="col">Allergies (matching)</th>
-                <th scope="col">Medications (matching)</th>
-                <th scope="col">Patient ID</th>
-              </tr>
-            </thead>
+            <caption class="muted" style="text-align:left; padding-bottom:0.4rem;">Patients matching all filters. Select a name to open the record.</caption>
+            <thead><tr id="results-head"></tr></thead>
             <tbody></tbody>
           </table>
         </div>
       </section>
+    </div>
+
+    <!-- Patient detail view -->
+    <div id="detail" hidden>
+      <p><button type="button" class="secondary" id="back-btn">← Back to results</button></p>
+      <p id="detail-status" class="muted" role="status" aria-live="polite"></p>
+      <p id="detail-error" class="error" role="alert" hidden></p>
+      <article id="detail-body" hidden>
+        <section class="panel" aria-labelledby="d-name">
+          <h2 id="d-name"></h2>
+          <dl class="facts" id="d-facts"></dl>
+        </section>
+        <section class="panel" aria-labelledby="d-cond-title">
+          <h2 id="d-cond-title">Conditions</h2>
+          <div id="d-conditions"></div>
+        </section>
+        <section class="panel" aria-labelledby="d-allergy-title">
+          <h2 id="d-allergy-title">Allergies</h2>
+          <div id="d-allergies"></div>
+        </section>
+        <section class="panel" aria-labelledby="d-med-title">
+          <h2 id="d-med-title">Medications</h2>
+          <div id="d-medications"></div>
+        </section>
+        <section class="panel" aria-labelledby="d-obs-title">
+          <h2 id="d-obs-title">Observations <span class="muted" style="font-weight:400; font-size:0.9rem;">(most recent 50)</span></h2>
+          <div id="d-observations"></div>
+        </section>
+      </article>
     </div>
 
     <p id="error" class="error" hidden></p>
@@ -116,10 +134,33 @@
     // How many result pages (50 entries each) one search may follow.
     var PAGE_SIZE = 50;
     var MAX_PAGES = 5;
-    var COLUMNS = ["Name", "Gender", "Year of birth", "City", "Allergies (matching)", "Medications (matching)", "Patient ID"];
+
+    // Every filter the "Add filter" dropdown can offer.
+    // kind "patient" = checked on the Patient resource; kind "linked" = searched on another resource
+    // (AllergyIntolerance, MedicationRequest, Condition) that points back to the patient.
+    var FILTERS = [
+      { key: "name", label: "Name", hint: "Any part of the name", kind: "patient" },
+      { key: "mrn", label: "PID (MRN)", hint: "Medical record number", kind: "patient" },
+      { key: "gender", label: "Gender", kind: "patient", options: ["female", "male", "other", "unknown"] },
+      { key: "year", label: "Year of DOB", hint: "4 digits, e.g. 1963", kind: "patient" },
+      { key: "city", label: "City", hint: "e.g. Boston", kind: "patient" },
+      { key: "state", label: "State", hint: "As stored, e.g. Massachusetts", kind: "patient" },
+      { key: "zip", label: "ZIP", hint: "All or the first digits", kind: "patient" },
+      { key: "condition", label: "Condition", hint: "Text, e.g. diabetes", kind: "linked",
+        resource: "Condition", patientField: "subject", column: "conditions" },
+      { key: "allergy", label: "Allergy", hint: "Text, e.g. peanut", kind: "linked",
+        resource: "AllergyIntolerance", patientField: "patient", column: "allergies" },
+      { key: "medication", label: "Medication", hint: "Text, e.g. lisinopril", kind: "linked",
+        resource: "MedicationRequest", patientField: "subject", column: "medications" }
+    ];
+
+    var COLUMNS = ["PID (MRN)", "Name", "Gender", "Year of birth", "City", "State", "ZIP",
+      "Conditions (matching)", "Allergies (matching)", "Medications (matching)", "Patient ID"];
 
     var client = null;
     var currentRows = [];
+    var currentPatients = {};   // FHIR id → Patient, for opening the record without a new read
+    var activeFilters = [];     // keys of filters shown, in the order added
 
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
@@ -130,17 +171,39 @@
       .then(function (readyClient) {
         client = readyClient;
         document.getElementById("signed-out").hidden = true;
-        document.getElementById("tool").hidden = false;
         document.getElementById("sign-out").hidden = false;
+        buildResultsHead();
+        addFilter("name");
+        route();
       })
       .catch(function (error) {
         if (cameBackFromAuth) showPageError(error);
       });
 
+    // The address bar decides the view: "#patient/123" shows that record, anything else shows search.
+    // This makes the browser's own Back button work too.
+    window.addEventListener("hashchange", function () { if (client) route(); });
+
+    function route() {
+      var m = location.hash.match(/^#patient\/(.+)$/);
+      document.getElementById("tool").hidden = !!m;
+      document.getElementById("detail").hidden = !m;
+      if (m) showPatient(decodeURIComponent(m[1]));
+    }
+
     document.getElementById("sign-out").addEventListener("click", function (event) {
       event.preventDefault();
       sessionStorage.clear();
       location.href = "./";
+    });
+
+    document.getElementById("back-btn").addEventListener("click", function () {
+      if (history.length > 1 && /^#patient\//.test(location.hash)) history.back();
+      else location.hash = "";
+    });
+
+    document.getElementById("add-filter").addEventListener("change", function (event) {
+      if (event.target.value) addFilter(event.target.value);
     });
 
     document.getElementById("search-form").addEventListener("submit", function (event) {
@@ -149,9 +212,10 @@
     });
 
     document.getElementById("clear-btn").addEventListener("click", function () {
-      document.getElementById("search-form").reset();
+      activeFilters.slice().forEach(removeFilter);
+      addFilter("name");
       renderRows([]);
-      setStatus("Enter at least one filter and select Search.");
+      setStatus("Add at least one filter, fill it in, and select Search.");
       showSearchError("");
     });
 
@@ -159,28 +223,115 @@
       exportCsv(currentRows);
     });
 
-    // Reads the five filter boxes and trims spaces.
-    // The user should see nothing yet; this only collects the input.
-    function readFilters() {
-      function val(id) { return document.getElementById(id).value.trim(); }
-      return {
-        name: val("f-name"),
-        year: val("f-year"),
-        city: val("f-city"),
-        allergy: val("f-allergy"),
-        medication: val("f-med")
-      };
+    // ---------- Filters ----------
+
+    // Rebuilds the "Add filter" dropdown so it lists only filters not already on screen.
+    function refreshAddFilter() {
+      var select = document.getElementById("add-filter");
+      select.textContent = "";
+      var first = document.createElement("option");
+      first.value = "";
+      first.textContent = "Choose a filter…";
+      select.appendChild(first);
+      FILTERS.forEach(function (f) {
+        if (activeFilters.indexOf(f.key) !== -1) return;
+        var o = document.createElement("option");
+        o.value = f.key;
+        o.textContent = f.label;
+        select.appendChild(o);
+      });
+      select.disabled = select.options.length === 1;
+      select.value = "";
+      document.getElementById("no-filters").hidden = activeFilters.length > 0;
     }
 
+    // Adds one filter box (label, input or select, Remove button) and moves focus into it.
+    function addFilter(key) {
+      var def = FILTERS.filter(function (f) { return f.key === key; })[0];
+      if (!def || activeFilters.indexOf(key) !== -1) return;
+      activeFilters.push(key);
+
+      var box = document.createElement("div");
+      box.className = "filter";
+      box.id = "filter-" + key;
+
+      var top = document.createElement("div");
+      top.className = "filter-top";
+      var label = document.createElement("label");
+      label.htmlFor = "f-" + key;
+      label.textContent = def.label;
+      if (def.hint) {
+        var hint = document.createElement("span");
+        hint.className = "hint";
+        hint.textContent = def.hint;
+        label.appendChild(hint);
+      }
+      var remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "remove";
+      remove.textContent = "Remove";
+      remove.setAttribute("aria-label", "Remove " + def.label + " filter");
+      remove.addEventListener("click", function () { removeFilter(key); });
+      top.appendChild(label);
+      top.appendChild(remove);
+      box.appendChild(top);
+
+      var field;
+      if (def.options) {
+        field = document.createElement("select");
+        var any = document.createElement("option");
+        any.value = "";
+        any.textContent = "Any";
+        field.appendChild(any);
+        def.options.forEach(function (v) {
+          var o = document.createElement("option");
+          o.value = v;
+          o.textContent = v.charAt(0).toUpperCase() + v.slice(1);
+          field.appendChild(o);
+        });
+      } else {
+        field = document.createElement("input");
+        field.type = "text";
+        field.autocomplete = "off";
+        if (key === "year") { field.inputMode = "numeric"; field.maxLength = 4; }
+        if (key === "zip") { field.inputMode = "numeric"; field.maxLength = 10; }
+      }
+      field.id = "f-" + key;
+      box.appendChild(field);
+
+      document.getElementById("filter-list").appendChild(box);
+      refreshAddFilter();
+      if (document.activeElement && document.activeElement.id === "add-filter") field.focus();
+    }
+
+    // Removes one filter box and puts it back in the "Add filter" dropdown.
+    function removeFilter(key) {
+      var box = document.getElementById("filter-" + key);
+      if (box) box.remove();
+      activeFilters = activeFilters.filter(function (k) { return k !== key; });
+      refreshAddFilter();
+    }
+
+    // Reads the filters on screen and trims spaces. Filters left empty are ignored.
+    function readFilters() {
+      var f = {};
+      activeFilters.forEach(function (key) {
+        var v = document.getElementById("f-" + key).value.trim();
+        if (v) f[key] = v;
+      });
+      return f;
+    }
+
+    // ---------- Search ----------
+
     // Runs one search with all filled-in filters combined (AND).
-    // Requests: AllergyIntolerance and/or MedicationRequest when those boxes are filled,
-    // otherwise Patient directly. The user sees a loading message, then the table or a message.
+    // The user sees a loading message, then the table or a plain-language message.
     function runSearch() {
       var f = readFilters();
       showSearchError("");
 
-      if (!f.name && !f.year && !f.city && !f.allergy && !f.medication) {
-        showSearchError("Enter at least one filter before searching.");
+      if (!Object.keys(f).length) {
+        showSearchError("Fill in at least one filter before searching.");
         return;
       }
       if (f.year && !/^\d{4}$/.test(f.year)) {
@@ -194,8 +345,10 @@
 
       findPatients(client, f)
         .then(function (result) {
+          currentPatients = {};
+          result.matches.forEach(function (m) { currentPatients[m.patient.id] = m.patient; });
           var rows = result.matches.map(toRow);
-          rows.sort(function (a, b) { return a[0].localeCompare(b[0]); });
+          rows.sort(function (a, b) { return a[1].localeCompare(b[1]); });
           renderRows(rows);
           if (!rows.length) {
             setStatus("No patients match these filters.");
@@ -212,41 +365,36 @@
     }
 
     // Combines the filters into one list of patients.
-    // Allergy and medication searches each return a set of patients; we keep only patients in every set,
-    // then check name, year and city on those patients. With only demographic filters we search Patient directly.
-    // Returns { matches: [{ patient, allergies, medications }], truncated }.
+    // Each linked filter (condition, allergy, medication) returns a set of patients; we keep only patients
+    // in every set, then check the demographic filters on those patients.
+    // With only demographic filters we search Patient directly.
+    // Returns { matches: [{ patient, conditions, allergies, medications }], truncated }.
     function findPatients(fhir, f) {
-      var truncated = false;
-      var steps = [];
+      var linked = FILTERS.filter(function (d) { return d.kind === "linked" && f[d.key]; });
 
-      if (f.allergy) {
-        steps.push(searchByText(fhir, "AllergyIntolerance", f.allergy, allergyLabel, "patient"));
-      }
-      if (f.medication) {
-        steps.push(searchByText(fhir, "MedicationRequest", f.medication, medicationLabel, "subject"));
-      }
-
-      if (!steps.length) {
+      if (!linked.length) {
         return searchPatients(fhir, f).then(function (res) {
           return {
             truncated: res.truncated,
-            matches: res.patients.map(function (p) { return { patient: p, allergies: null, medications: null }; })
+            matches: res.patients.map(function (p) { return { id: p.id, patient: p }; })
           };
         });
       }
 
-      return Promise.all(steps).then(function (results) {
+      return Promise.all(linked.map(function (d) {
+        return searchByText(fhir, d.resource, f[d.key], d.patientField);
+      })).then(function (results) {
+        var truncated = false;
         var byId = null;
         results.forEach(function (res, i) {
           truncated = truncated || res.truncated;
-          var isAllergy = f.allergy && i === 0;
+          var column = linked[i].column;
           var next = {};
           Object.keys(res.byPatient).forEach(function (id) {
             if (byId && !byId[id]) return; // not in an earlier set: AND drops it
-            var entry = byId ? byId[id] : { id: id, patient: res.byPatient[id].patient, allergies: null, medications: null };
+            var entry = byId ? byId[id] : { id: id, patient: null };
             entry.patient = entry.patient || res.byPatient[id].patient;
-            if (isAllergy) entry.allergies = res.byPatient[id].labels;
-            else entry.medications = res.byPatient[id].labels;
+            entry[column] = res.byPatient[id].labels;
             next[id] = entry;
           });
           byId = next;
@@ -262,14 +410,19 @@
       });
     }
 
-    // Requests Patient?name=&birthdate=&address-city= for the demographic filters.
-    // Reads the Patient resources in the returned bundles. The user sees one row per patient.
+    // Requests Patient with the demographic filters:
+    // name=, identifier= (MRN), gender=, birthdate=ge/le (year), address-city=, address-state=, address-postalcode=.
+    // Every returned Patient is checked again here, so the table only shows true matches.
     function searchPatients(fhir, f) {
       var q = ["_count=" + PAGE_SIZE];
       if (f.name) q.push("name=" + encodeURIComponent(f.name));
+      if (f.mrn) q.push("identifier=" + encodeURIComponent(f.mrn));
+      if (f.gender) q.push("gender=" + encodeURIComponent(f.gender));
       if (f.year) q.push("birthdate=ge" + f.year + "-01-01", "birthdate=le" + f.year + "-12-31");
       if (f.city) q.push("address-city=" + encodeURIComponent(f.city));
-      return fetchPages(fhir, "Patient?" + q.join("&")).then(function (res) {
+      if (f.state) q.push("address-state=" + encodeURIComponent(f.state));
+      if (f.zip) q.push("address-postalcode=" + encodeURIComponent(f.zip));
+      return fetchPages(fhir, "Patient?" + q.join("&"), MAX_PAGES).then(function (res) {
         return {
           truncated: res.truncated,
           patients: res.resources.filter(function (r) { return r.resourceType === "Patient" && patientMatches(r, f); })
@@ -277,17 +430,17 @@
       });
     }
 
-    // Requests AllergyIntolerance or MedicationRequest whose code text matches (code:text=),
+    // Requests Condition, AllergyIntolerance or MedicationRequest whose code text matches (code:text=),
     // plus the patient each one belongs to (_include). If the server rejects code:text, it falls back
-    // to reading pages without the code filter. Either way, each resource's own text is checked here,
-    // so only real matches are kept. The user sees the matching allergy or medication names per patient.
-    function searchByText(fhir, type, text, getLabel, patientField) {
-      var include = "&_include=" + type + ":" + patientField + "&_count=" + PAGE_SIZE;
-      var textQuery = type + "?code:text=" + encodeURIComponent(text) + include;
-      var scanQuery = type + "?" + include.slice(1);
+    // to reading pages without the code filter. Either way each resource's own text is checked here,
+    // so only real matches are kept. The user sees the matching names per patient.
+    function searchByText(fhir, type, text, patientField) {
+      var include = "_include=" + type + ":" + patientField + "&_count=" + PAGE_SIZE;
+      var textQuery = type + "?code:text=" + encodeURIComponent(text) + "&" + include;
+      var scanQuery = type + "?" + include;
 
-      return fetchPages(fhir, textQuery)
-        .catch(function () { return fetchPages(fhir, scanQuery); })
+      return fetchPages(fhir, textQuery, MAX_PAGES)
+        .catch(function () { return fetchPages(fhir, scanQuery, MAX_PAGES); })
         .then(function (res) {
           var needle = text.toLowerCase();
           var patients = {};
@@ -298,7 +451,7 @@
           });
           res.resources.forEach(function (r) {
             if (r.resourceType !== type) return;
-            var label = getLabel(r);
+            var label = labelOf(r);
             if (!label || label.toLowerCase().indexOf(needle) === -1) return;
             var id = refId(r[patientField]);
             if (!id) return;
@@ -311,14 +464,12 @@
         });
     }
 
-    // If a matching allergy or medication pointed at a patient the server did not include,
-    // requests those patients by id (Patient?_id=a,b,c). The user should not notice this step.
+    // If a match pointed at a patient the server did not include, requests those patients
+    // by id (Patient?_id=a,b,c). The user should not notice this step.
     function fillMissingPatients(fhir, list) {
       var missing = list.filter(function (m) { return !m.patient; });
       if (!missing.length) return Promise.resolve();
-      var ids = missing.map(function (m) { return m.id; }).filter(Boolean);
-      if (!ids.length) return Promise.resolve();
-      return fetchPages(fhir, "Patient?_id=" + ids.map(encodeURIComponent).join(",") + "&_count=" + PAGE_SIZE)
+      return fetchPages(fhir, "Patient?_id=" + missing.map(function (m) { return encodeURIComponent(m.id); }).join(",") + "&_count=" + PAGE_SIZE, 2)
         .then(function (res) {
           var found = {};
           res.resources.forEach(function (r) { if (r.resourceType === "Patient") found[r.id] = r; });
@@ -327,15 +478,15 @@
         .catch(function () { /* rows without a patient are dropped */ });
     }
 
-    // Requests a search URL and follows the bundle's "next" link, at most MAX_PAGES pages.
+    // Requests a search URL and follows the bundle's "next" link, at most maxPages pages.
     // Reads entry[].resource from each bundle. Returns { resources, truncated }.
-    function fetchPages(fhir, url) {
+    function fetchPages(fhir, url, maxPages) {
       var all = [];
       function page(u, n) {
         return fhir.request(u).then(function (bundle) {
           (bundle.entry || []).forEach(function (e) { if (e.resource) all.push(e.resource); });
           var next = (bundle.link || []).filter(function (l) { return l.relation === "next"; })[0];
-          if (next && n < MAX_PAGES) return page(next.url, n + 1);
+          if (next && n < maxPages) return page(next.url, n + 1);
           return { resources: all, truncated: !!next };
         });
       }
@@ -343,85 +494,57 @@
     }
 
     // Checks the demographic filters on one Patient resource.
-    // Reads name (all parts), birthDate (first 4 characters) and address[].city.
+    // Reads name, identifier (MRN), gender, birthDate (first 4 characters), and address city/state/postalCode.
     function patientMatches(p, f) {
-      if (f.name && formatName(p).toLowerCase().indexOf(f.name.toLowerCase()) === -1
-          && allNameText(p).indexOf(f.name.toLowerCase()) === -1) return false;
-      if (f.year && String(p.birthDate || "").slice(0, 4) !== f.year) return false;
-      if (f.city) {
-        var want = f.city.toLowerCase();
-        var hit = cities(p).some(function (c) { return c.toLowerCase().indexOf(want) === 0; });
-        if (!hit) return false;
+      function starts(list, want) {
+        want = want.toLowerCase();
+        return list.some(function (v) { return String(v).toLowerCase().indexOf(want) === 0; });
       }
+      if (f.name && allNameText(p).indexOf(f.name.toLowerCase()) === -1) return false;
+      if (f.mrn && identifierValues(p).map(function (v) { return v.toLowerCase(); }).indexOf(f.mrn.toLowerCase()) === -1) return false;
+      if (f.gender && (p.gender || "") !== f.gender) return false;
+      if (f.year && String(p.birthDate || "").slice(0, 4) !== f.year) return false;
+      if (f.city && !starts(addressParts(p, "city"), f.city)) return false;
+      if (f.state && !starts(addressParts(p, "state"), f.state)) return false;
+      if (f.zip && !starts(addressParts(p, "postalCode"), f.zip)) return false;
       return true;
     }
 
     // Turns one match into a table row, in COLUMNS order.
-    // When a filter was not used, its column shows an em dash.
+    // When a linked filter was not used, its column shows an em dash.
     function toRow(m) {
       var p = m.patient;
+      function joined(list) { return list ? list.join("; ") : "—"; }
       return [
+        mrnOf(p) || "Not recorded",
         formatName(p),
         p.gender || "Not recorded",
         p.birthDate ? String(p.birthDate).slice(0, 4) : "Not recorded",
-        cities(p)[0] || "Not recorded",
-        m.allergies ? m.allergies.join("; ") : "—",
-        m.medications ? m.medications.join("; ") : "—",
+        addressParts(p, "city")[0] || "Not recorded",
+        addressParts(p, "state")[0] || "Not recorded",
+        addressParts(p, "postalCode")[0] || "Not recorded",
+        joined(m.conditions),
+        joined(m.allergies),
+        joined(m.medications),
         p.id || ""
       ];
     }
 
-    // FHIR name is a list, and given may be missing. Prefers the "official" name.
-    // The user sees "Given Family", or "Name not recorded".
-    function formatName(p) {
-      var names = Array.isArray(p && p.name) ? p.name : [];
-      var n = names.filter(function (x) { return x && x.use === "official"; })[0] || names[0];
-      if (!n) return "Name not recorded";
-      if (n.text) return n.text;
-      var given = Array.isArray(n.given) ? n.given.join(" ") : "";
-      var full = (given + " " + (n.family || "")).trim();
-      return full || "Name not recorded";
-    }
+    // ---------- Results table and CSV ----------
 
-    // Every name part in lower case, so a search for "hayes" also matches non-official names.
-    function allNameText(p) {
-      var names = Array.isArray(p && p.name) ? p.name : [];
-      return names.map(function (n) {
-        return [n.text || "", (n.given || []).join(" "), n.family || ""].join(" ");
-      }).join(" ").toLowerCase();
-    }
-
-    // address is a list and city may be missing. Returns the cities that exist.
-    function cities(p) {
-      var list = Array.isArray(p && p.address) ? p.address : [];
-      return list.map(function (a) { return a && a.city; }).filter(Boolean);
-    }
-
-    // Reads AllergyIntolerance.code.text, or the first coding display.
-    function allergyLabel(r) { return conceptText(r.code); }
-
-    // Reads MedicationRequest.medicationCodeableConcept text/display, or medicationReference.display.
-    function medicationLabel(r) {
-      return conceptText(r.medicationCodeableConcept) || (r.medicationReference && r.medicationReference.display) || "";
-    }
-
-    function conceptText(cc) {
-      if (!cc) return "";
-      if (cc.text) return cc.text;
-      var c = (cc.coding || []).filter(function (x) { return x && x.display; })[0];
-      return c ? c.display : "";
-    }
-
-    // "Patient/123" or a full URL ending in Patient/123 → "123".
-    function refId(ref) {
-      var s = ref && ref.reference;
-      if (!s) return "";
-      var parts = s.split("/");
-      return parts[parts.length - 1];
+    function buildResultsHead() {
+      var head = document.getElementById("results-head");
+      head.textContent = "";
+      COLUMNS.forEach(function (c) {
+        var th = document.createElement("th");
+        th.scope = "col";
+        th.textContent = c;
+        head.appendChild(th);
+      });
     }
 
     // Fills the table body. Each cell uses textContent, so data is never read as HTML.
-    // Enables Export to CSV only when there are rows.
+    // The Name cell is a button that opens that patient's record. Enables Export to CSV only when there are rows.
     function renderRows(rows) {
       currentRows = rows;
       var table = document.getElementById("results");
@@ -430,9 +553,20 @@
       rows.forEach(function (row) {
         var tr = document.createElement("tr");
         row.forEach(function (cell, i) {
-          var td = document.createElement(i === 0 ? "th" : "td");
-          if (i === 0) td.scope = "row";
-          td.textContent = cell;
+          var td = document.createElement(i === 1 ? "th" : "td");
+          if (i === 1) {
+            td.scope = "row";
+            var open = document.createElement("button");
+            open.type = "button";
+            open.className = "link";
+            open.textContent = cell;
+            open.setAttribute("aria-label", "Open record for " + cell);
+            var id = row[row.length - 1];
+            open.addEventListener("click", function () { location.hash = "patient/" + encodeURIComponent(id); });
+            td.appendChild(open);
+          } else {
+            td.textContent = cell;
+          }
           tr.appendChild(td);
         });
         body.appendChild(tr);
@@ -442,7 +576,7 @@
     }
 
     // Builds a CSV of exactly the rows in the table and downloads it as hie-search-YYYY-MM-DD.csv.
-    // Every field is quoted so commas in names stay in one column. A leading = + - @ gets a ' prefix
+    // Every field is quoted so commas stay in one column. A leading = + - @ gets a ' prefix
     // so Excel does not run it as a formula. The BOM makes Excel read accents correctly.
     function exportCsv(rows) {
       if (!rows.length) return;
@@ -462,6 +596,283 @@
       setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
     }
 
+    // ---------- Patient record ----------
+
+    // Opens one patient's record. Requests Patient/{id} (unless already loaded from the search),
+    // then Condition, AllergyIntolerance, MedicationRequest and Observation for that patient.
+    // Each section loads on its own: if one fails, the user sees an error in that section only.
+    function showPatient(id) {
+      var body = document.getElementById("detail-body");
+      body.hidden = true;
+      showDetailError("");
+      document.getElementById("detail-status").textContent = "Loading the patient record…";
+      window.scrollTo(0, 0);
+
+      var known = currentPatients[id];
+      var patientRead = known ? Promise.resolve(known) : client.request("Patient/" + encodeURIComponent(id));
+
+      patientRead.then(function (p) {
+        renderDemographics(p);
+        body.hidden = false;
+        document.getElementById("detail-status").textContent = "";
+        document.title = formatName(p) + " | HIE Search Tool";
+
+        var q = "?patient=" + encodeURIComponent(id) + "&_count=" + PAGE_SIZE;
+        loadSection("d-conditions", "Condition" + q, renderConditions);
+        loadSection("d-allergies", "AllergyIntolerance" + q, renderAllergies);
+        loadSection("d-medications", "MedicationRequest" + q, renderMedications);
+        loadSection("d-observations", "Observation" + q + "&_sort=-date", renderObservations, 1);
+      }).catch(function (error) {
+        document.getElementById("detail-status").textContent = "";
+        showDetailError("This patient's record could not be loaded. " + plainError(error));
+      });
+    }
+
+    // Shows "Loading…" in one section, requests its resources (up to 2 pages unless told otherwise),
+    // then draws them with the given function or shows an error in that section.
+    function loadSection(containerId, url, render, pages) {
+      var box = document.getElementById(containerId);
+      box.textContent = "";
+      var p = document.createElement("p");
+      p.className = "muted";
+      p.textContent = "Loading…";
+      box.appendChild(p);
+      fetchPages(client, url, pages || 2)
+        .then(function (res) {
+          box.textContent = "";
+          render(box, res.resources.filter(function (r) { return r.resourceType !== "OperationOutcome"; }));
+        })
+        .catch(function (error) {
+          box.textContent = "";
+          var e = document.createElement("p");
+          e.className = "error";
+          e.textContent = "Could not load this section. " + plainError(error);
+          box.appendChild(e);
+        });
+    }
+
+    // Reads Patient name, MRN and other identifiers, gender, birthDate, deceased, telecom, address, language.
+    function renderDemographics(p) {
+      document.getElementById("d-name").textContent = formatName(p);
+      var facts = [
+        ["PID (MRN)", mrnOf(p) || "Not recorded"],
+        ["Gender", p.gender || "Not recorded"],
+        ["Birth date", p.birthDate ? p.birthDate + " (" + ageOf(p) + ")" : "Not recorded"],
+        ["Deceased", p.deceasedDateTime ? "Yes, " + p.deceasedDateTime.slice(0, 10) : (p.deceasedBoolean ? "Yes" : "No")],
+        ["Address", formatAddress(p) || "Not recorded"],
+        ["Phone", telecom(p, "phone") || "Not recorded"],
+        ["Language", language(p) || "Not recorded"],
+        ["Other identifiers", otherIdentifiers(p) || "None"],
+        ["FHIR id", p.id]
+      ];
+      var dl = document.getElementById("d-facts");
+      dl.textContent = "";
+      facts.forEach(function (f) {
+        var dt = document.createElement("dt"); dt.textContent = f[0];
+        var dd = document.createElement("dd"); dd.textContent = f[1];
+        dl.appendChild(dt); dl.appendChild(dd);
+      });
+    }
+
+    // Condition: code text, clinicalStatus, onsetDateTime, recordedDate. Newest first.
+    function renderConditions(box, list) {
+      drawTable(box, list, ["Condition", "Status", "Onset", "Recorded"], function (r) {
+        return [labelOf(r), codeOf(r.clinicalStatus), dateOf(r.onsetDateTime || (r.onsetPeriod && r.onsetPeriod.start)), dateOf(r.recordedDate)];
+      }, function (r) { return r.onsetDateTime || r.recordedDate || ""; }, "No conditions recorded.");
+    }
+
+    // AllergyIntolerance: code text, criticality, clinicalStatus, recordedDate.
+    function renderAllergies(box, list) {
+      drawTable(box, list, ["Allergy", "Criticality", "Status", "Recorded"], function (r) {
+        return [labelOf(r), r.criticality || "Not recorded", codeOf(r.clinicalStatus), dateOf(r.recordedDate || r.onsetDateTime)];
+      }, function (r) { return r.recordedDate || ""; }, "No allergies recorded.");
+    }
+
+    // MedicationRequest: medication name, status, authoredOn, dosage text.
+    function renderMedications(box, list) {
+      drawTable(box, list, ["Medication", "Status", "Prescribed", "Dosage"], function (r) {
+        var dose = (r.dosageInstruction || []).map(function (d) { return d.text; }).filter(Boolean).join("; ");
+        return [labelOf(r), r.status || "Not recorded", dateOf(r.authoredOn), dose || "—"];
+      }, function (r) { return r.authoredOn || ""; }, "No medications recorded.");
+    }
+
+    // Observation: code text, value (valueQuantity, valueCodeableConcept, valueString, or components
+    // like blood pressure shown as 120/80 mmHg), category, effectiveDateTime.
+    function renderObservations(box, list) {
+      drawTable(box, list, ["Observation", "Value", "Category", "Date"], function (r) {
+        var cat = (r.category || []).map(conceptText).filter(Boolean).join(", ");
+        return [labelOf(r), observationValue(r), cat || "—", dateOf(r.effectiveDateTime || r.issued)];
+      }, function (r) { return r.effectiveDateTime || r.issued || ""; }, "No observations recorded.");
+    }
+
+    // Draws one section table, newest first. Shows the empty message when the list is empty.
+    function drawTable(box, list, headers, toCells, sortKey, emptyText) {
+      if (!list.length) {
+        var p = document.createElement("p");
+        p.className = "muted";
+        p.textContent = emptyText;
+        box.appendChild(p);
+        return;
+      }
+      list.sort(function (a, b) { return String(sortKey(b)).localeCompare(String(sortKey(a))); });
+      var count = document.createElement("p");
+      count.className = "muted";
+      count.textContent = list.length + (list.length === 1 ? " record" : " records");
+      box.appendChild(count);
+      var wrap = document.createElement("div");
+      wrap.className = "table-wrap";
+      var table = document.createElement("table");
+      var thead = document.createElement("thead");
+      var hr = document.createElement("tr");
+      headers.forEach(function (h) { var th = document.createElement("th"); th.scope = "col"; th.textContent = h; hr.appendChild(th); });
+      thead.appendChild(hr);
+      var tbody = document.createElement("tbody");
+      list.forEach(function (r) {
+        var tr = document.createElement("tr");
+        toCells(r).forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); });
+        tbody.appendChild(tr);
+      });
+      table.appendChild(thead);
+      table.appendChild(tbody);
+      wrap.appendChild(table);
+      box.appendChild(wrap);
+    }
+
+    // ---------- Small readers for FHIR fields ----------
+
+    // FHIR name is a list, and given may be missing. Prefers the "official" name.
+    function formatName(p) {
+      var names = Array.isArray(p && p.name) ? p.name : [];
+      var n = names.filter(function (x) { return x && x.use === "official"; })[0] || names[0];
+      if (!n) return "Name not recorded";
+      if (n.text) return n.text;
+      var given = Array.isArray(n.given) ? n.given.join(" ") : "";
+      var full = (given + " " + (n.family || "")).trim();
+      return full || "Name not recorded";
+    }
+
+    // Every name part in lower case, so a search for "hayes" also matches non-official names.
+    function allNameText(p) {
+      var names = Array.isArray(p && p.name) ? p.name : [];
+      return names.map(function (n) {
+        return [n.text || "", (n.given || []).join(" "), n.family || ""].join(" ");
+      }).join(" ").toLowerCase();
+    }
+
+    // MRN = the identifier whose type code is "MR" (HL7 v2 table 0203). Falls back to type text "Medical Record Number".
+    function mrnOf(p) {
+      var ids = Array.isArray(p && p.identifier) ? p.identifier : [];
+      var mr = ids.filter(function (i) {
+        var t = i && i.type;
+        if (!t) return false;
+        var coded = (t.coding || []).some(function (c) { return c && c.code === "MR"; });
+        return coded || /medical record/i.test(t.text || "");
+      })[0];
+      return mr ? mr.value || "" : "";
+    }
+
+    function identifierValues(p) {
+      return (Array.isArray(p && p.identifier) ? p.identifier : []).map(function (i) { return i && i.value; }).filter(Boolean);
+    }
+
+    // Lists identifiers other than the MRN as "Type: value".
+    function otherIdentifiers(p) {
+      var mrn = mrnOf(p);
+      return (Array.isArray(p && p.identifier) ? p.identifier : [])
+        .filter(function (i) { return i && i.value && i.value !== mrn; })
+        .map(function (i) { return (conceptText(i.type) || "Identifier") + ": " + i.value; })
+        .join("; ");
+    }
+
+    // address is a list and fields may be missing. Returns the values of one field that exist.
+    function addressParts(p, field) {
+      var list = Array.isArray(p && p.address) ? p.address : [];
+      return list.map(function (a) { return a && a[field]; }).filter(Boolean);
+    }
+
+    function formatAddress(p) {
+      var a = (Array.isArray(p && p.address) ? p.address : [])[0];
+      if (!a) return "";
+      if (a.text) return a.text;
+      return [(a.line || []).join(" "), a.city, [a.state, a.postalCode].filter(Boolean).join(" "), a.country]
+        .filter(Boolean).join(", ");
+    }
+
+    function telecom(p, system) {
+      var t = (Array.isArray(p && p.telecom) ? p.telecom : []).filter(function (x) { return x && x.system === system && x.value; })[0];
+      return t ? t.value : "";
+    }
+
+    function language(p) {
+      var c = (Array.isArray(p && p.communication) ? p.communication : [])[0];
+      return c ? conceptText(c.language) : "";
+    }
+
+    function ageOf(p) {
+      var b = new Date(p.birthDate);
+      if (isNaN(b)) return "age unknown";
+      var end = p.deceasedDateTime ? new Date(p.deceasedDateTime) : new Date();
+      var age = end.getFullYear() - b.getFullYear();
+      var m = end.getMonth() - b.getMonth();
+      if (m < 0 || (m === 0 && end.getDate() < b.getDate())) age--;
+      return age + " years" + (p.deceasedDateTime ? " at death" : "");
+    }
+
+    // Name of a Condition, AllergyIntolerance, MedicationRequest or Observation.
+    function labelOf(r) {
+      if (r.resourceType === "MedicationRequest") {
+        return conceptText(r.medicationCodeableConcept) || (r.medicationReference && r.medicationReference.display) || "";
+      }
+      return conceptText(r.code);
+    }
+
+    function conceptText(cc) {
+      if (!cc) return "";
+      if (cc.text) return cc.text;
+      var c = (cc.coding || []).filter(function (x) { return x && (x.display || x.code); })[0];
+      return c ? (c.display || c.code) : "";
+    }
+
+    function codeOf(cc) {
+      return conceptText(cc) || "Not recorded";
+    }
+
+    function dateOf(s) {
+      return s ? String(s).slice(0, 10) : "—";
+    }
+
+    function quantity(q) {
+      if (!q || q.value == null) return "";
+      var v = Math.round(q.value * 100) / 100;
+      return v + (q.unit || q.code ? " " + (q.unit || q.code) : "");
+    }
+
+    // Value of an Observation. Blood pressure has no value of its own: its components are joined as 120/80 mmHg.
+    function observationValue(r) {
+      if (r.valueQuantity) return quantity(r.valueQuantity) || "Not recorded";
+      if (r.valueCodeableConcept) return conceptText(r.valueCodeableConcept);
+      if (r.valueString) return r.valueString;
+      if (r.valueBoolean != null) return r.valueBoolean ? "Yes" : "No";
+      var comps = (r.component || []).filter(function (c) { return c.valueQuantity; });
+      if (comps.length === 2 && comps.every(function (c) { return c.valueQuantity.unit === comps[0].valueQuantity.unit; })) {
+        return Math.round(comps[0].valueQuantity.value) + "/" + Math.round(comps[1].valueQuantity.value) + " " + (comps[0].valueQuantity.unit || "");
+      }
+      if (comps.length) {
+        return comps.map(function (c) { return conceptText(c.code) + ": " + quantity(c.valueQuantity); }).join("; ");
+      }
+      return "Not recorded";
+    }
+
+    // "Patient/123" or a full URL ending in Patient/123 → "123".
+    function refId(ref) {
+      var s = ref && ref.reference;
+      if (!s) return "";
+      var parts = s.split("/");
+      return parts[parts.length - 1];
+    }
+
+    // ---------- Messages ----------
+
     function setBusy(busy) {
       document.getElementById("search-btn").disabled = busy;
       document.getElementById("search-btn").textContent = busy ? "Searching…" : "Search";
@@ -472,6 +883,12 @@
 
     function showSearchError(text) {
       var el = document.getElementById("search-error");
+      el.textContent = text;
+      el.hidden = !text;
+    }
+
+    function showDetailError(text) {
+      var el = document.getElementById("detail-error");
       el.textContent = text;
       el.hidden = !text;
     }
