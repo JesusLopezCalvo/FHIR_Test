@@ -1,13 +1,14 @@
-# SMART Patient App
+# HIE Search Tool
 
-A patient-facing SMART on FHIR app for GitHub Pages. The patient signs in against the SMART Health IT R4 sandbox. The app builds an International Patient Summary from that record and can create a SMART Health Link for it.
+A provider-facing SMART on FHIR app for GitHub Pages. A provider signs in against the SMART Health IT R4 sandbox, searches patients by name, year of birth, city, allergy, or medication, and exports the results to CSV for a Power BI quality-improvement dashboard.
 
 ## Files
 
 | File | Purpose |
 | --- | --- |
-| `index.html` | App home and OAuth redirect target. Shows an International Patient Summary and can create a SMART Health Link. |
-| `launch.html` | Patient standalone launch. Calls `FHIR.oauth2.authorize()`. |
+| `index.html` | App home and OAuth redirect target. HIE Search Tool: filters, results table, Export to CSV. |
+| `launch.html` | Provider standalone launch with `user/` scopes. Calls `FHIR.oauth2.authorize()`. |
+| `provider-launch.html` | Provider launch with a patient picker (one patient per session). |
 | `health.html` | Static hosting smoke check. |
 | `.nojekyll` | Serves the files as-is on GitHub Pages. |
 | `README.md` | Publishing instructions and how to sign in. |

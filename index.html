@@ -3,72 +3,138 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>My summary | SMART Patient App</title>
+  <title>HIE Search Tool</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
-    body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 40rem; line-height: 1.45; padding: 0 1rem; }
-    section { margin-top: 1.5rem; }
-    h2 { font-size: 1.1rem; margin-bottom: 0.3rem; }
-    ul { margin: 0.2rem 0 0; padding-left: 1.2rem; }
-    button, textarea { font: inherit; }
-    textarea { width: 100%; min-height: 6rem; }
-    .error { color: #8a1f1f; }
-    .muted { color: #444; }
-    #qr { display: none; margin-top: 0.75rem; }
+    :root { --border: #b8c2cc; --ink: #1b2733; --muted: #4a5663; --accent: #1f5f99; --error: #8a1f1f; }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); margin: 0; line-height: 1.5; font-size: 1rem; }
+    main { max-width: 64rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0.5rem; border-bottom: 2px solid var(--ink); margin-bottom: 1.25rem; }
+    h1 { margin: 0 0 0.5rem; font-size: 1.6rem; }
+    h2 { font-size: 1.15rem; margin: 0 0 0.75rem; }
+    section.panel { border: 1px solid var(--border); border-radius: 6px; padding: 1rem; margin-bottom: 1.25rem; }
+    .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.75rem; }
+    label { display: block; font-weight: 600; margin-bottom: 0.25rem; }
+    .hint { display: block; font-weight: 400; color: var(--muted); font-size: 0.85rem; }
+    input { width: 100%; font: inherit; padding: 0.45rem 0.5rem; border: 1px solid #7a8794; border-radius: 4px; }
+    button { font: inherit; padding: 0.5rem 1rem; border-radius: 4px; border: 1px solid var(--accent); cursor: pointer; }
+    button.primary { background: var(--accent); color: #fff; }
+    button.secondary { background: #fff; color: var(--accent); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid #f2b705; outline-offset: 2px; }
+    .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 1rem; }
+    .output-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
+    .table-wrap { overflow-x: auto; margin-top: 0.75rem; }
+    table { border-collapse: collapse; width: 100%; min-width: 48rem; font-size: 0.95rem; }
+    th, td { border: 1px solid var(--border); padding: 0.45rem 0.55rem; text-align: left; vertical-align: top; }
+    th { background: #eef2f5; }
+    tbody tr:nth-child(even) { background: #f8fafb; }
+    .muted { color: var(--muted); }
+    .error { color: var(--error); font-weight: 600; }
+    .error::before { content: "Error: "; }
   </style>
 </head>
 <body>
   <main>
-    <h1>My summary</h1>
+    <header>
+      <h1>HIE Search Tool</h1>
+      <a href="./" id="sign-out" hidden>Sign out</a>
+    </header>
 
     <section id="signed-out">
-      <p>Sign in as the patient. This app builds an International Patient Summary from your sandbox record, then a SMART Health Link you can scan.</p>
+      <p>Search patients in the SMART sandbox by demographics, allergy, or medication, then export the results to CSV for a Power BI quality-improvement dashboard. Sign in as a provider to start.</p>
       <ul>
         <li><a href="./launch.html">Sign in</a></li>
         <li><a href="./health.html">Health check</a></li>
       </ul>
     </section>
 
-    <section id="record" hidden>
-      <h2>Patient</h2>
-      <p id="identity"></p>
-
-      <h2>Problems</h2>
-      <ul id="problems"></ul>
-      <h2>Allergies</h2>
-      <ul id="allergies"></ul>
-      <h2>Medications</h2>
-      <ul id="medications"></ul>
-      <h2>Immunizations</h2>
-      <ul id="immunizations"></ul>
-      <h2>Results</h2>
-      <ul id="results"></ul>
-
-      <section>
-        <h2>SMART Health Link</h2>
-        <p class="muted">Creates a SMART Health Link and hosts the encrypted summary on the public SHL demo server so you can scan right away.</p>
-        <p><button id="share" type="button">Create health link</button></p>
-        <p id="share-status" class="muted"></p>
-        <textarea id="share-link" hidden readonly></textarea>
-        <p id="qr" aria-label="QR code for the SMART Health Link"></p>
+    <div id="tool" hidden>
+      <section class="panel" aria-labelledby="filters-title">
+        <h2 id="filters-title">Filters</h2>
+        <form id="search-form" novalidate>
+          <div class="filters">
+            <div>
+              <label for="f-name">Name <span class="hint">Any part of the name</span></label>
+              <input id="f-name" name="name" type="text" autocomplete="off">
+            </div>
+            <div>
+              <label for="f-year">Year of DOB <span class="hint">4 digits, e.g. 1963</span></label>
+              <input id="f-year" name="year" type="text" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off">
+            </div>
+            <div>
+              <label for="f-city">City <span class="hint">e.g. Boston</span></label>
+              <input id="f-city" name="city" type="text" autocomplete="off">
+            </div>
+            <div>
+              <label for="f-allergy">Allergy <span class="hint">Text, e.g. peanut</span></label>
+              <input id="f-allergy" name="allergy" type="text" autocomplete="off">
+            </div>
+            <div>
+              <label for="f-med">Medication <span class="hint">Text, e.g. lisinopril</span></label>
+              <input id="f-med" name="medication" type="text" autocomplete="off">
+            </div>
+          </div>
+          <div class="actions">
+            <button type="submit" class="primary" id="search-btn">Search</button>
+            <button type="button" class="secondary" id="clear-btn">Clear</button>
+          </div>
+        </form>
       </section>
 
-      <p><a href="./" id="sign-out">Sign out</a></p>
-    </section>
+      <section class="panel" aria-labelledby="output-title">
+        <div class="output-head">
+          <h2 id="output-title">Output</h2>
+          <button type="button" class="secondary" id="export-btn" disabled>Export to CSV</button>
+        </div>
+        <p id="status" class="muted" role="status" aria-live="polite">Enter at least one filter and select Search.</p>
+        <p id="search-error" class="error" role="alert" hidden></p>
+        <div class="table-wrap">
+          <table id="results" hidden>
+            <caption class="muted" style="text-align:left; padding-bottom:0.4rem;">Patients matching all filters</caption>
+            <thead>
+              <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Gender</th>
+                <th scope="col">Year of birth</th>
+                <th scope="col">City</th>
+                <th scope="col">Allergies (matching)</th>
+                <th scope="col">Medications (matching)</th>
+                <th scope="col">Patient ID</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
 
     <p id="error" class="error" hidden></p>
   </main>
   <script>
+    // How many result pages (50 entries each) one search may follow.
+    var PAGE_SIZE = 50;
+    var MAX_PAGES = 5;
+    var COLUMNS = ["Name", "Gender", "Year of birth", "City", "Allergies (matching)", "Medications (matching)", "Patient ID"];
+
+    var client = null;
+    var currentRows = [];
+
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
-    var summary = null;
 
+    // After sign-in, fhir-client hands us an authorized client.
+    // Without a session (someone opened the page directly) we keep the signed-out view.
     FHIR.oauth2.ready()
-      .then(loadSummary)
-      .then(showSummary)
+      .then(function (readyClient) {
+        client = readyClient;
+        document.getElementById("signed-out").hidden = true;
+        document.getElementById("tool").hidden = false;
+        document.getElementById("sign-out").hidden = false;
+      })
       .catch(function (error) {
-        if (cameBackFromAuth) showError(error);
+        if (cameBackFromAuth) showPageError(error);
       });
 
     document.getElementById("sign-out").addEventListener("click", function (event) {
@@ -77,246 +143,351 @@
       location.href = "./";
     });
 
-    document.getElementById("share").addEventListener("click", function () {
-      createHealthLink(summary).catch(function (error) {
-        document.getElementById("share-status").textContent = error.message || String(error);
-      });
+    document.getElementById("search-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      runSearch();
     });
 
-    // The sandbox does not implement Patient/$summary. These reads are the
-    // sections of an International Patient Summary, scoped to the signed-in patient.
-    function loadSummary(client) {
-      var id = client.patient.id;
-      return Promise.all([
-        client.patient.read(),
-        search(client, "Condition", id),
-        search(client, "AllergyIntolerance", id),
-        search(client, "MedicationRequest", id),
-        search(client, "Immunization", id),
-        search(client, "Observation", id)
-      ]).then(function (rows) {
-        summary = {
-          patient: rows[0],
-          problems: rows[1],
-          allergies: rows[2],
-          medications: rows[3],
-          immunizations: rows[4],
-          results: rows[5]
-        };
-        return summary;
-      });
+    document.getElementById("clear-btn").addEventListener("click", function () {
+      document.getElementById("search-form").reset();
+      renderRows([]);
+      setStatus("Enter at least one filter and select Search.");
+      showSearchError("");
+    });
+
+    document.getElementById("export-btn").addEventListener("click", function () {
+      exportCsv(currentRows);
+    });
+
+    // Reads the five filter boxes and trims spaces.
+    // The user should see nothing yet; this only collects the input.
+    function readFilters() {
+      function val(id) { return document.getElementById(id).value.trim(); }
+      return {
+        name: val("f-name"),
+        year: val("f-year"),
+        city: val("f-city"),
+        allergy: val("f-allergy"),
+        medication: val("f-med")
+      };
     }
 
-    function search(client, type, patientId) {
-      return client.request(type + "?patient=" + encodeURIComponent(patientId) + "&_count=20")
-        .then(function (bundle) {
-          return ((bundle && bundle.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean);
-        })
-        .catch(function () { return []; });
-    }
+    // Runs one search with all filled-in filters combined (AND).
+    // Requests: AllergyIntolerance and/or MedicationRequest when those boxes are filled,
+    // otherwise Patient directly. The user sees a loading message, then the table or a message.
+    function runSearch() {
+      var f = readFilters();
+      showSearchError("");
 
-    function showSummary(data) {
-      document.getElementById("signed-out").hidden = true;
-      document.getElementById("record").hidden = false;
-      var patient = data.patient;
-      document.getElementById("identity").textContent = [
-        formatName(patient),
-        patient.gender || "gender not recorded",
-        patient.birthDate || "birth date not recorded",
-        formatAge(patient.birthDate)
-      ].join(" · ");
-      fillList("problems", data.problems, function (item) { return codeText(item.code); });
-      fillList("allergies", data.allergies, function (item) { return codeText(item.code); });
-      fillList("medications", data.medications, medicationName);
-      fillList("immunizations", data.immunizations, function (item) { return codeText(item.vaccineCode); });
-      fillList("results", data.results, resultLine);
-    }
-
-    function fillList(id, items, label) {
-      var list = document.getElementById(id);
-      list.textContent = "";
-      if (!items.length) {
-        var empty = document.createElement("li");
-        empty.textContent = "None recorded";
-        list.appendChild(empty);
+      if (!f.name && !f.year && !f.city && !f.allergy && !f.medication) {
+        showSearchError("Enter at least one filter before searching.");
         return;
       }
-      items.forEach(function (item) {
-        var li = document.createElement("li");
-        li.textContent = label(item) || "Unnamed";
-        list.appendChild(li);
-      });
-    }
-
-    // SMART Health Link: encrypt the IPS, host it on the public SHL demo API,
-    // then put that short manifest URL in the link. Spec:
-    // https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html
-    async function createHealthLink(data) {
-      var status = document.getElementById("share-status");
-      status.textContent = "Encrypting the summary…";
-      var jose = await import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
-      var bundle = ipsBundle(data);
-      var keyBytes = crypto.getRandomValues(new Uint8Array(32));
-      var key = base64url(keyBytes);
-      var token = await new jose.CompactEncrypt(new TextEncoder().encode(JSON.stringify(bundle)))
-        .setProtectedHeader({ alg: "dir", enc: "A256GCM", cty: "application/fhir+json" })
-        .encrypt(keyBytes);
-
-      status.textContent = "Hosting the encrypted file…";
-      var created = await fetch("https://api.vaxx.link/api/shl", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: "{}"
-      });
-      if (!created.ok) throw new Error("Could not create a health link (" + created.status + ").");
-      var shl = await created.json();
-      var uploaded = await fetch("https://api.vaxx.link/api/shl/" + encodeURIComponent(shl.id) + "/file", {
-        method: "POST",
-        headers: {
-          "content-type": "application/fhir+json",
-          authorization: "Bearer " + shl.managementToken
-        },
-        body: token
-      });
-      if (!uploaded.ok) throw new Error("Could not host the encrypted summary (" + uploaded.status + ").");
-
-      var payload = {
-        url: "https://api.vaxx.link/api/shl/" + shl.id,
-        key: key,
-        label: "International Patient Summary"
-      };
-      var shlink = "shlink:/" + base64url(JSON.stringify(payload));
-      var viewer = "https://viewer.tcpdev.org/shlink.html#" + shlink;
-
-      var box = document.getElementById("share-link");
-      box.hidden = false;
-      box.value = viewer;
-      await drawQr(viewer);
-      status.textContent = "Scan this code, or copy the link.";
-    }
-
-    function drawQr(text) {
-      var holder = document.getElementById("qr");
-      holder.style.display = "block";
-      holder.textContent = "";
-      new QRCode(holder, {
-        text: text,
-        width: 240,
-        height: 240,
-        correctLevel: QRCode.CorrectLevel.L
-      });
-    }
-
-    function ipsBundle(data) {
-      var patient = data.patient;
-      var entries = [entry(patient)];
-      var problems = data.problems.map(entry);
-      var allergies = data.allergies.map(entry);
-      var medications = data.medications.map(entry);
-      var immunizations = data.immunizations.map(entry);
-      var results = data.results.map(entry);
-      entries = entries.concat(problems, allergies, medications, immunizations, results);
-
-      var composition = {
-        resourceType: "Composition",
-        status: "final",
-        type: loinc("60591-5", "Patient summary Document"),
-        subject: { reference: "urn:uuid:" + patient.id },
-        date: new Date().toISOString(),
-        title: "International Patient Summary",
-        author: [{ display: "SMART Patient App" }],
-        section: [
-          section("Problems", "11450-4", problems),
-          section("Allergies and intolerances", "48765-2", allergies),
-          section("Medications", "10160-0", medications),
-          section("Immunizations", "11369-6", immunizations),
-          section("Results", "30954-2", results)
-        ]
-      };
-      entries.unshift(entry(composition));
-
-      return {
-        resourceType: "Bundle",
-        type: "document",
-        timestamp: new Date().toISOString(),
-        entry: entries
-      };
-    }
-
-    function entry(resource) {
-      if (!resource.id) resource.id = crypto.randomUUID();
-      return { fullUrl: "urn:uuid:" + resource.id, resource: resource };
-    }
-
-    function section(title, code, entries) {
-      var section = { title: title, code: loinc(code, title) };
-      if (entries.length) {
-        section.entry = entries.map(function (item) { return { reference: item.fullUrl }; });
-      } else {
-        section.emptyReason = { text: "No information available" };
+      if (f.year && !/^\d{4}$/.test(f.year)) {
+        showSearchError("Year of DOB must be 4 digits, for example 1963.");
+        return;
       }
-      return section;
+
+      setBusy(true);
+      setStatus("Searching the sandbox…");
+      renderRows([]);
+
+      findPatients(client, f)
+        .then(function (result) {
+          var rows = result.matches.map(toRow);
+          rows.sort(function (a, b) { return a[0].localeCompare(b[0]); });
+          renderRows(rows);
+          if (!rows.length) {
+            setStatus("No patients match these filters.");
+          } else {
+            setStatus(rows.length + (rows.length === 1 ? " patient" : " patients") + " found."
+              + (result.truncated ? " Results were cut off after " + MAX_PAGES + " pages of " + PAGE_SIZE + "; add filters to narrow the search." : ""));
+          }
+        })
+        .catch(function (error) {
+          setStatus("");
+          showSearchError("The search could not be completed. " + plainError(error));
+        })
+        .then(function () { setBusy(false); });
     }
 
-    function loinc(code, display) {
-      return { coding: [{ system: "http://loinc.org", code: code, display: display }] };
-    }
+    // Combines the filters into one list of patients.
+    // Allergy and medication searches each return a set of patients; we keep only patients in every set,
+    // then check name, year and city on those patients. With only demographic filters we search Patient directly.
+    // Returns { matches: [{ patient, allergies, medications }], truncated }.
+    function findPatients(fhir, f) {
+      var truncated = false;
+      var steps = [];
 
-    function codeText(codeable) {
-      if (!codeable) return "";
-      if (codeable.text) return codeable.text;
-      var coding = (codeable.coding || [])[0];
-      return (coding && (coding.display || coding.code)) || "";
-    }
-
-    function medicationName(resource) {
-      return codeText(resource.medicationCodeableConcept)
-        || (resource.medicationReference && resource.medicationReference.display)
-        || "Medication";
-    }
-
-    function resultLine(resource) {
-      var name = codeText(resource.code) || "Result";
-      var quantity = resource.valueQuantity;
-      if (quantity && quantity.value != null) {
-        return name + ": " + quantity.value + (quantity.unit ? " " + quantity.unit : "");
+      if (f.allergy) {
+        steps.push(searchByText(fhir, "AllergyIntolerance", f.allergy, allergyLabel, "patient"));
       }
-      if (resource.valueString) return name + ": " + resource.valueString;
-      return name;
+      if (f.medication) {
+        steps.push(searchByText(fhir, "MedicationRequest", f.medication, medicationLabel, "subject"));
+      }
+
+      if (!steps.length) {
+        return searchPatients(fhir, f).then(function (res) {
+          return {
+            truncated: res.truncated,
+            matches: res.patients.map(function (p) { return { patient: p, allergies: null, medications: null }; })
+          };
+        });
+      }
+
+      return Promise.all(steps).then(function (results) {
+        var byId = null;
+        results.forEach(function (res, i) {
+          truncated = truncated || res.truncated;
+          var isAllergy = f.allergy && i === 0;
+          var next = {};
+          Object.keys(res.byPatient).forEach(function (id) {
+            if (byId && !byId[id]) return; // not in an earlier set: AND drops it
+            var entry = byId ? byId[id] : { id: id, patient: res.byPatient[id].patient, allergies: null, medications: null };
+            entry.patient = entry.patient || res.byPatient[id].patient;
+            if (isAllergy) entry.allergies = res.byPatient[id].labels;
+            else entry.medications = res.byPatient[id].labels;
+            next[id] = entry;
+          });
+          byId = next;
+        });
+
+        var list = Object.keys(byId).map(function (id) { return byId[id]; });
+        return fillMissingPatients(fhir, list).then(function () {
+          return {
+            truncated: truncated,
+            matches: list.filter(function (m) { return m.patient && patientMatches(m.patient, f); })
+          };
+        });
+      });
     }
 
-    function formatName(patient) {
-      var names = Array.isArray(patient.name) ? patient.name : [];
-      var name = names.filter(function (item) { return item.use === "official"; })[0] || names[0];
-      if (!name) return "Name not recorded";
-      if (name.text) return name.text;
-      var given = Array.isArray(name.given) ? name.given.join(" ") : "";
-      return (given + " " + (name.family || "")).trim() || "Name not recorded";
+    // Requests Patient?name=&birthdate=&address-city= for the demographic filters.
+    // Reads the Patient resources in the returned bundles. The user sees one row per patient.
+    function searchPatients(fhir, f) {
+      var q = ["_count=" + PAGE_SIZE];
+      if (f.name) q.push("name=" + encodeURIComponent(f.name));
+      if (f.year) q.push("birthdate=ge" + f.year + "-01-01", "birthdate=le" + f.year + "-12-31");
+      if (f.city) q.push("address-city=" + encodeURIComponent(f.city));
+      return fetchPages(fhir, "Patient?" + q.join("&")).then(function (res) {
+        return {
+          truncated: res.truncated,
+          patients: res.resources.filter(function (r) { return r.resourceType === "Patient" && patientMatches(r, f); })
+        };
+      });
     }
 
-    function formatAge(birthDate) {
-      if (!birthDate) return "age not recorded";
-      var parts = birthDate.split("-");
-      var year = Number(parts[0]);
-      var month = Number(parts[1] || 1) - 1;
-      var day = Number(parts[2] || 1);
-      var today = new Date();
-      var age = today.getFullYear() - year;
-      if (today.getMonth() < month || (today.getMonth() === month && today.getDate() < day)) age -= 1;
-      return age + " years";
+    // Requests AllergyIntolerance or MedicationRequest whose code text matches (code:text=),
+    // plus the patient each one belongs to (_include). If the server rejects code:text, it falls back
+    // to reading pages without the code filter. Either way, each resource's own text is checked here,
+    // so only real matches are kept. The user sees the matching allergy or medication names per patient.
+    function searchByText(fhir, type, text, getLabel, patientField) {
+      var include = "&_include=" + type + ":" + patientField + "&_count=" + PAGE_SIZE;
+      var textQuery = type + "?code:text=" + encodeURIComponent(text) + include;
+      var scanQuery = type + "?" + include.slice(1);
+
+      return fetchPages(fhir, textQuery)
+        .catch(function () { return fetchPages(fhir, scanQuery); })
+        .then(function (res) {
+          var needle = text.toLowerCase();
+          var patients = {};
+          var byPatient = {};
+
+          res.resources.forEach(function (r) {
+            if (r.resourceType === "Patient") patients[r.id] = r;
+          });
+          res.resources.forEach(function (r) {
+            if (r.resourceType !== type) return;
+            var label = getLabel(r);
+            if (!label || label.toLowerCase().indexOf(needle) === -1) return;
+            var id = refId(r[patientField]);
+            if (!id) return;
+            byPatient[id] = byPatient[id] || { patient: null, labels: [] };
+            if (byPatient[id].labels.indexOf(label) === -1) byPatient[id].labels.push(label);
+          });
+          Object.keys(byPatient).forEach(function (id) { byPatient[id].patient = patients[id] || null; });
+
+          return { truncated: res.truncated, byPatient: byPatient };
+        });
     }
 
-    function base64url(value) {
-      var bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
-      var binary = "";
-      bytes.forEach(function (byte) { binary += String.fromCharCode(byte); });
-      return btoa(binary).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+    // If a matching allergy or medication pointed at a patient the server did not include,
+    // requests those patients by id (Patient?_id=a,b,c). The user should not notice this step.
+    function fillMissingPatients(fhir, list) {
+      var missing = list.filter(function (m) { return !m.patient; });
+      if (!missing.length) return Promise.resolve();
+      var ids = missing.map(function (m) { return m.id; }).filter(Boolean);
+      if (!ids.length) return Promise.resolve();
+      return fetchPages(fhir, "Patient?_id=" + ids.map(encodeURIComponent).join(",") + "&_count=" + PAGE_SIZE)
+        .then(function (res) {
+          var found = {};
+          res.resources.forEach(function (r) { if (r.resourceType === "Patient") found[r.id] = r; });
+          missing.forEach(function (m) { m.patient = found[m.id] || null; });
+        })
+        .catch(function () { /* rows without a patient are dropped */ });
     }
 
-    function showError(error) {
-      var node = document.getElementById("error");
-      node.hidden = false;
-      node.textContent = (error && error.message) || String(error);
+    // Requests a search URL and follows the bundle's "next" link, at most MAX_PAGES pages.
+    // Reads entry[].resource from each bundle. Returns { resources, truncated }.
+    function fetchPages(fhir, url) {
+      var all = [];
+      function page(u, n) {
+        return fhir.request(u).then(function (bundle) {
+          (bundle.entry || []).forEach(function (e) { if (e.resource) all.push(e.resource); });
+          var next = (bundle.link || []).filter(function (l) { return l.relation === "next"; })[0];
+          if (next && n < MAX_PAGES) return page(next.url, n + 1);
+          return { resources: all, truncated: !!next };
+        });
+      }
+      return page(url, 1);
+    }
+
+    // Checks the demographic filters on one Patient resource.
+    // Reads name (all parts), birthDate (first 4 characters) and address[].city.
+    function patientMatches(p, f) {
+      if (f.name && formatName(p).toLowerCase().indexOf(f.name.toLowerCase()) === -1
+          && allNameText(p).indexOf(f.name.toLowerCase()) === -1) return false;
+      if (f.year && String(p.birthDate || "").slice(0, 4) !== f.year) return false;
+      if (f.city) {
+        var want = f.city.toLowerCase();
+        var hit = cities(p).some(function (c) { return c.toLowerCase().indexOf(want) === 0; });
+        if (!hit) return false;
+      }
+      return true;
+    }
+
+    // Turns one match into a table row, in COLUMNS order.
+    // When a filter was not used, its column shows an em dash.
+    function toRow(m) {
+      var p = m.patient;
+      return [
+        formatName(p),
+        p.gender || "Not recorded",
+        p.birthDate ? String(p.birthDate).slice(0, 4) : "Not recorded",
+        cities(p)[0] || "Not recorded",
+        m.allergies ? m.allergies.join("; ") : "—",
+        m.medications ? m.medications.join("; ") : "—",
+        p.id || ""
+      ];
+    }
+
+    // FHIR name is a list, and given may be missing. Prefers the "official" name.
+    // The user sees "Given Family", or "Name not recorded".
+    function formatName(p) {
+      var names = Array.isArray(p && p.name) ? p.name : [];
+      var n = names.filter(function (x) { return x && x.use === "official"; })[0] || names[0];
+      if (!n) return "Name not recorded";
+      if (n.text) return n.text;
+      var given = Array.isArray(n.given) ? n.given.join(" ") : "";
+      var full = (given + " " + (n.family || "")).trim();
+      return full || "Name not recorded";
+    }
+
+    // Every name part in lower case, so a search for "hayes" also matches non-official names.
+    function allNameText(p) {
+      var names = Array.isArray(p && p.name) ? p.name : [];
+      return names.map(function (n) {
+        return [n.text || "", (n.given || []).join(" "), n.family || ""].join(" ");
+      }).join(" ").toLowerCase();
+    }
+
+    // address is a list and city may be missing. Returns the cities that exist.
+    function cities(p) {
+      var list = Array.isArray(p && p.address) ? p.address : [];
+      return list.map(function (a) { return a && a.city; }).filter(Boolean);
+    }
+
+    // Reads AllergyIntolerance.code.text, or the first coding display.
+    function allergyLabel(r) { return conceptText(r.code); }
+
+    // Reads MedicationRequest.medicationCodeableConcept text/display, or medicationReference.display.
+    function medicationLabel(r) {
+      return conceptText(r.medicationCodeableConcept) || (r.medicationReference && r.medicationReference.display) || "";
+    }
+
+    function conceptText(cc) {
+      if (!cc) return "";
+      if (cc.text) return cc.text;
+      var c = (cc.coding || []).filter(function (x) { return x && x.display; })[0];
+      return c ? c.display : "";
+    }
+
+    // "Patient/123" or a full URL ending in Patient/123 → "123".
+    function refId(ref) {
+      var s = ref && ref.reference;
+      if (!s) return "";
+      var parts = s.split("/");
+      return parts[parts.length - 1];
+    }
+
+    // Fills the table body. Each cell uses textContent, so data is never read as HTML.
+    // Enables Export to CSV only when there are rows.
+    function renderRows(rows) {
+      currentRows = rows;
+      var table = document.getElementById("results");
+      var body = table.querySelector("tbody");
+      body.textContent = "";
+      rows.forEach(function (row) {
+        var tr = document.createElement("tr");
+        row.forEach(function (cell, i) {
+          var td = document.createElement(i === 0 ? "th" : "td");
+          if (i === 0) td.scope = "row";
+          td.textContent = cell;
+          tr.appendChild(td);
+        });
+        body.appendChild(tr);
+      });
+      table.hidden = rows.length === 0;
+      document.getElementById("export-btn").disabled = rows.length === 0;
+    }
+
+    // Builds a CSV of exactly the rows in the table and downloads it as hie-search-YYYY-MM-DD.csv.
+    // Every field is quoted so commas in names stay in one column. A leading = + - @ gets a ' prefix
+    // so Excel does not run it as a formula. The BOM makes Excel read accents correctly.
+    function exportCsv(rows) {
+      if (!rows.length) return;
+      function cell(v) {
+        var s = String(v == null ? "" : v);
+        if (/^[=+\-@]/.test(s)) s = "'" + s;
+        return '"' + s.replace(/"/g, '""') + '"';
+      }
+      var lines = [COLUMNS.map(cell).join(",")].concat(rows.map(function (r) { return r.map(cell).join(","); }));
+      var blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "hie-search-" + new Date().toISOString().slice(0, 10) + ".csv";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    }
+
+    function setBusy(busy) {
+      document.getElementById("search-btn").disabled = busy;
+      document.getElementById("search-btn").textContent = busy ? "Searching…" : "Search";
+      if (busy) document.getElementById("export-btn").disabled = true;
+    }
+
+    function setStatus(text) { document.getElementById("status").textContent = text; }
+
+    function showSearchError(text) {
+      var el = document.getElementById("search-error");
+      el.textContent = text;
+      el.hidden = !text;
+    }
+
+    function showPageError(error) {
+      var el = document.getElementById("error");
+      el.textContent = "Sign-in did not finish. " + plainError(error) + " Try signing in again.";
+      el.hidden = false;
+    }
+
+    // Turns a technical error into one readable sentence.
+    function plainError(error) {
+      var msg = (error && error.message) || String(error || "");
+      if (/401|403|unauthori[sz]ed|forbidden/i.test(msg)) return "Your sign-in expired or does not allow this search. Sign out and sign in again.";
+      if (/Failed to fetch|NetworkError|network/i.test(msg)) return "The sandbox could not be reached. Check your connection and try again.";
+      return msg;
     }
   </script>
 </body>
