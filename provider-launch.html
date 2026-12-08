@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Provider sign-in | SMART Patient App</title>
+  <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Starting provider sign-in…</h1>
+    <p>You are leaving this page for the SMART sandbox. Sign in there as a provider, pick a patient, then the sandbox sends you back here.</p>
+    <p id="error"></p>
+  </main>
+  <script>
+    // Provider standalone against the SMART Health IT R4 sandbox.
+    // The sandbox reads the "/sim/..." segment and shows a provider login
+    // and then a patient picker, because the launch type is provider-standalone (the 2 below).
+    // A different iss on the query string wins, so the SMART Launcher can
+    // still start this same page.
+    var launchOptions = [
+      2, "", "", "AUTO",
+      0, 0, 0,
+      "", "", "", "", "", "", "",
+      0, 1, ""
+    ];
+
+    var sandboxIss = "https://launch.smarthealthit.org/v/r4/sim/"
+      + btoa(JSON.stringify(launchOptions)).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_")
+      + "/fhir";
+
+    // authorize() redirects the browser. Code after it does not run
+    // unless the sandbox cannot be reached.
+    FHIR.oauth2.authorize({
+      // Public client. The sandbox does not require a registered secret.
+      clientId: "my_web_app",
+      // launch/patient shows the patient picker. user/ scopes = the provider can read any patient they pick.
+      scope: "launch/patient openid fhirUser user/Patient.read user/AllergyIntolerance.read user/Condition.read user/MedicationRequest.read user/Immunization.read user/Observation.read",
+      // Must be this app's index.html. fhir-client turns the relative URL
+      // into the full GitHub Pages URL before sending it.
+      redirectUri: "index.html",
+      iss: sandboxIss
+    }).catch(function (error) {
+      document.querySelector("h1").textContent = "Could not start sign-in";
+      document.getElementById("error").textContent = error.message || String(error);
+    });
+  </script>
+</body>
+</html>
