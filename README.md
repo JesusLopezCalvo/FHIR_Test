@@ -24,7 +24,7 @@ Steps:
 6. Select a patient's name to open their record. **Back to results** returns to the table.
 7. At the bottom of the record, select **Create health link** and scan the QR code with a phone.
 
-Other pages: `health.html` confirms the site is being served. `provider-launch.html` is an alternative sign-in that adds a patient picker (one patient per session). If sign-in shows an error, close the tab and start again from step 1.
+`health.html` confirms the site is being served. If sign-in shows an error, close the tab and start again from step 1.
 
 ## Requirement 1: Working app and clear purpose
 
@@ -99,7 +99,6 @@ Flow: `launch.html` → sandbox login and approval → redirect to `index.html?c
 | --- | --- |
 | `launch.html` | Starts provider standalone sign-in with `FHIR.oauth2.authorize()`. |
 | `index.html` | Redirect target and the whole app: filters, results, counts, record view, exports, health link. |
-| `provider-launch.html` | Alternative provider sign-in with a patient picker. |
 | `health.html` | Static hosting check. |
 | `prompts/` | The AI prompts used to build each version. |
 | `.nojekyll` | Serves files as they are on GitHub Pages. |
