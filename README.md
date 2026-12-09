@@ -28,7 +28,7 @@ A provider-facing SMART on FHIR app for GitHub Pages. A provider signs in agains
 These URLs assume a project site with the default domain. A repository named `<owner>.github.io` publishes at `https://<owner>.github.io/`, with the file paths directly under that root. [GitHub Pages setup](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
 ## Diagram
-```
+```mermaid
 sequenceDiagram
   autonumber
   actor U as HIM professional
