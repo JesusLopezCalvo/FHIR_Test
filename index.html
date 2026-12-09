@@ -1070,14 +1070,14 @@
     function renderConditions(box, list) {
       drawTable(box, list, ["Condition", "Status", "Onset", "Recorded"], function (r) {
         return [labelOf(r), codeOf(r.clinicalStatus), dateOf(r.onsetDateTime || (r.onsetPeriod && r.onsetPeriod.start)), dateOf(r.recordedDate)];
-      }, function (r) { return r.onsetDateTime || r.recordedDate || ""; }, "No conditions recorded.");
+      }, function (r) { return r.onsetDateTime || r.recordedDate || ""; }, "No condition records were returned. This does not mean the patient has no conditions.");
     }
 
     // AllergyIntolerance: code text, criticality, clinicalStatus, recordedDate.
     function renderAllergies(box, list) {
       drawTable(box, list, ["Allergy", "Criticality", "Status", "Recorded"], function (r) {
         return [labelOf(r), r.criticality || "Not recorded", codeOf(r.clinicalStatus), dateOf(r.recordedDate || r.onsetDateTime)];
-      }, function (r) { return r.recordedDate || ""; }, "No allergies recorded.");
+      }, function (r) { return r.recordedDate || ""; }, "No allergy records were returned. This does not mean the patient has no allergies.");
     }
 
     // MedicationRequest: medication name, status, authoredOn, dosage text.
@@ -1085,14 +1085,14 @@
       drawTable(box, list, ["Medication", "Status", "Prescribed", "Dosage"], function (r) {
         var dose = (r.dosageInstruction || []).map(function (d) { return d.text; }).filter(Boolean).join("; ");
         return [labelOf(r), r.status || "Not recorded", dateOf(r.authoredOn), dose || "—"];
-      }, function (r) { return r.authoredOn || ""; }, "No medications recorded.");
+      }, function (r) { return r.authoredOn || ""; }, "No medication records were returned. This does not mean the patient has no medications.");
     }
 
     // Immunization: vaccineCode text, status, occurrenceDateTime, lotNumber.
     function renderImmunizations(box, list) {
       drawTable(box, list, ["Vaccine", "Status", "Date", "Lot"], function (r) {
         return [labelOf(r), r.status || "Not recorded", dateOf(r.occurrenceDateTime || r.recorded), r.lotNumber || "—"];
-      }, function (r) { return r.occurrenceDateTime || r.recorded || ""; }, "No immunizations recorded.");
+      }, function (r) { return r.occurrenceDateTime || r.recorded || ""; }, "No immunization records were returned. This does not mean the patient has no immunizations.");
     }
 
     // Observation: code text, value (valueQuantity, valueCodeableConcept, valueString, or components
@@ -1101,7 +1101,7 @@
       drawTable(box, list, ["Observation", "Value", "Category", "Date"], function (r) {
         var cat = (r.category || []).map(conceptText).filter(Boolean).join(", ");
         return [labelOf(r), observationValue(r), cat || "—", dateOf(r.effectiveDateTime || r.issued)];
-      }, function (r) { return r.effectiveDateTime || r.issued || ""; }, "No observations recorded.");
+      }, function (r) { return r.effectiveDateTime || r.issued || ""; }, "No observation records were returned. This does not mean the patient has no observations.");
     }
 
     // Draws one section table, newest first. Shows the empty message when the list is empty.
