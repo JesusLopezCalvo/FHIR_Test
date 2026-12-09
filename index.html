@@ -42,6 +42,13 @@
     #results th, #results td { border-width: 0 1px 1px 0; padding: 0.4rem 0.5rem; }
     #results thead th { position: sticky; top: 0; z-index: 1; border-top: 0; }
     /* Long ids (PID, Patient ID) wrap instead of stretching their column. */
+    td.pick, th.pick { width: 2.5rem; text-align: center; }
+    td.pick input, th.pick input { width: 1.2rem; height: 1.2rem; margin: 0; cursor: pointer; }
+    #pbi { margin-top: 1rem; border-top: 1px solid var(--border); padding-top: 1rem; }
+    #pbi .grid { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: 0.5rem 0.75rem; align-items: center; max-width: 60rem; }
+    #pbi input[readonly] { font-family: ui-monospace, Consolas, monospace; font-size: 0.85rem; background: #f4f6f8; }
+    #pbi label { margin: 0; }
+    @media (max-width: 40rem) { #pbi .grid { grid-template-columns: 1fr; } }
     td.id { font-size: 0.8rem; word-break: break-all; min-width: 6rem; max-width: 9rem; }
     th, td { border: 1px solid var(--border); padding: 0.45rem 0.55rem; text-align: left; vertical-align: top; }
     thead th { background: #eef2f5; }
@@ -96,7 +103,10 @@
       <section class="panel" aria-labelledby="output-title">
         <div class="output-head">
           <h2 id="output-title">Output</h2>
-          <button type="button" class="secondary" id="export-btn" disabled>Export to CSV</button>
+          <div class="actions" style="margin:0">
+            <button type="button" class="secondary" id="pbi-export" disabled>Export to Power BI</button>
+            <button type="button" class="secondary" id="export-btn" disabled>Export to CSV</button>
+          </div>
         </div>
         <p id="status" class="muted" role="status" aria-live="polite">Add at least one filter, fill it in, and select Search.</p>
         <p id="search-error" class="error" role="alert" hidden></p>
@@ -107,6 +117,33 @@
             <tbody></tbody>
           </table>
         </div>
+
+        <section id="pbi" aria-labelledby="pbi-title" hidden>
+          <h3 id="pbi-title">Power BI query</h3>
+          <p class="muted" id="pbi-count">Tick patients in the table to build a query for Power BI Desktop (Get Data → FHIR).</p>
+          <p class="muted">In Power BI Desktop: Get Data → FHIR, paste the FHIR Server URL and the Query, choose Anonymous. Load one data type at a time.</p>
+          <div class="grid">
+            <label for="pbi-type">Data to load</label>
+            <select id="pbi-type">
+              <option value="Patient">Patients (demographics)</option>
+              <option value="Condition">Conditions</option>
+              <option value="AllergyIntolerance">Allergies</option>
+              <option value="MedicationRequest">Medications</option>
+              <option value="Immunization">Immunizations</option>
+              <option value="Observation">Observations (vitals and labs)</option>
+              <option value="Encounter">Encounters (visits)</option>
+              <option value="Procedure">Procedures</option>
+            </select>
+            <span></span>
+            <label for="pbi-server">FHIR Server URL</label>
+            <input id="pbi-server" type="text" readonly value="https://r4.smarthealthit.org">
+            <button type="button" class="secondary" data-copy="pbi-server">Copy</button>
+            <label for="pbi-query">Query</label>
+            <input id="pbi-query" type="text" readonly placeholder="Select at least one patient">
+            <button type="button" class="secondary" data-copy="pbi-query" id="pbi-copy" disabled>Copy</button>
+          </div>
+          <p id="pbi-msg" class="muted" role="status" aria-live="polite"></p>
+        </section>
       </section>
     </div>
 
@@ -185,6 +222,7 @@
     // Columns 7 to 10 hold record counts, filled in after the table appears.
     var COUNT_COLUMNS = [{ index: 7, type: "Condition" }, { index: 8, type: "AllergyIntolerance" }, { index: 9, type: "MedicationRequest" }, { index: 10, type: "Immunization" }];
     var COUNT_PARALLEL = 4;   // how many patients are counted at the same time
+    var selected = {};        // FHIR id → true for patients ticked for the Power BI query
     var searchRun = 0;        // bumps on every search, so an old count never lands in a new table
 
     var client = null;
@@ -576,6 +614,24 @@
     function buildResultsHead() {
       var head = document.getElementById("results-head");
       head.textContent = "";
+      var all = document.createElement("th");
+      all.scope = "col";
+      all.className = "pick";
+      var box = document.createElement("input");
+      box.type = "checkbox";
+      box.id = "pick-all";
+      box.setAttribute("aria-label", "Select all patients for Power BI");
+      box.addEventListener("change", function () {
+        var on = box.checked;
+        selected = {};
+        document.querySelectorAll("#results tbody input.pick").forEach(function (c) {
+          c.checked = on;
+          if (on) selected[c.value] = true;
+        });
+        updatePowerBi();
+      });
+      all.appendChild(box);
+      head.appendChild(all);
       COLUMNS.forEach(function (c) {
         var th = document.createElement("th");
         th.scope = "col";
@@ -591,8 +647,23 @@
       var table = document.getElementById("results");
       var body = table.querySelector("tbody");
       body.textContent = "";
+      selected = {};
       rows.forEach(function (row) {
         var tr = document.createElement("tr");
+        // First cell: checkbox for the Power BI query. Not part of the row data, so the CSV is unchanged.
+        var pickCell = document.createElement("td");
+        pickCell.className = "pick";
+        var pick = document.createElement("input");
+        pick.type = "checkbox";
+        pick.className = "pick";
+        pick.value = row[row.length - 1];
+        pick.setAttribute("aria-label", "Select " + row[1] + " for Power BI");
+        pick.addEventListener("change", function () {
+          if (pick.checked) selected[pick.value] = true; else delete selected[pick.value];
+          updatePowerBi();
+        });
+        pickCell.appendChild(pick);
+        tr.appendChild(pickCell);
         row.forEach(function (cell, i) {
           var td = document.createElement(i === 1 ? "th" : "td");
           if (i === 1) {
@@ -616,9 +687,63 @@
       });
       table.hidden = rows.length === 0;
       document.getElementById("results-wrap").hidden = rows.length === 0;
+      document.getElementById("pbi").hidden = rows.length === 0;
+      var allBox = document.getElementById("pick-all");
+      if (allBox) allBox.checked = false;
+      updatePowerBi();
       // Export waits until the counts are filled in (see runSearch).
       document.getElementById("export-btn").disabled = true;
     }
+
+    // Builds the Power BI query from the ticked patients and the chosen data type.
+    // Patient uses _id=a,b,c (the patients themselves); every other type uses patient=a,b,c.
+    // The user sees the query text, how many patients are selected, and a warning if the query is very long.
+    function updatePowerBi() {
+      var ids = Object.keys(selected);
+      var type = document.getElementById("pbi-type").value;
+      var query = document.getElementById("pbi-query");
+      var msg = document.getElementById("pbi-msg");
+      document.getElementById("pbi-count").textContent = ids.length
+        ? ids.length + (ids.length === 1 ? " patient selected." : " patients selected.")
+        : "Tick patients in the table to build a query for Power BI Desktop (Get Data → FHIR).";
+      document.getElementById("pbi-copy").disabled = !ids.length;
+      document.getElementById("pbi-export").disabled = !ids.length;
+      msg.textContent = "";
+      if (!ids.length) { query.value = ""; return; }
+      var list = ids.map(encodeURIComponent).join(",");
+      query.value = type + "?" + (type === "Patient" ? "_id=" : "patient=") + list;
+      if (query.value.length > 1800) {
+        msg.textContent = "This query is very long and Power BI may reject it. Select fewer patients, or use Export to CSV.";
+      }
+    }
+
+    document.getElementById("pbi-type").addEventListener("change", updatePowerBi);
+
+    // "Export to Power BI": copies the query for the ticked patients, then brings the Power BI panel
+    // (server URL, data type, query) into view so the user can paste both into Power BI's FHIR connector.
+    document.getElementById("pbi-export").addEventListener("click", function () {
+      document.getElementById("pbi").scrollIntoView({ block: "nearest", behavior: "smooth" });
+      document.getElementById("pbi-copy").click();
+    });
+
+    // Copy buttons: copy the text of the field named in data-copy, and say so.
+    document.querySelectorAll("#pbi [data-copy]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var field = document.getElementById(btn.getAttribute("data-copy"));
+        var msg = document.getElementById("pbi-msg");
+        var label = btn.getAttribute("data-copy") === "pbi-server" ? "Server URL" : "Query";
+        function fallback() {
+          field.focus();
+          field.select();
+          msg.textContent = "Copying was blocked. The text is selected: press Ctrl+C (Cmd+C on Mac).";
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(field.value).then(function () { msg.textContent = label + " copied."; }, fallback);
+        } else {
+          fallback();
+        }
+      });
+    });
 
     // Fills the Conditions, Allergies and Medications cells with how many records each patient has.
     // Requests e.g. Condition?patient={id}&_summary=count and reads Bundle.total.
@@ -639,7 +764,7 @@
             if (run !== searchRun) return;
             row[c.index] = n;
             var tr = body.children[rowIndex];
-            if (tr) tr.children[c.index].textContent = n;
+            if (tr) tr.children[c.index + 1].textContent = n; // +1: checkbox column comes first
           });
         })).then(function () {
           done++;
