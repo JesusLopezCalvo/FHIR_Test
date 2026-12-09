@@ -10,7 +10,7 @@
     :root { --border: #b8c2cc; --ink: #1b2733; --muted: #4a5663; --accent: #1f5f99; --error: #8a1f1f; }
     * { box-sizing: border-box; }
     body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); margin: 0; line-height: 1.5; font-size: 1rem; }
-    main { max-width: 72rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    main { max-width: 120rem; margin: 0 auto; padding: 1.5rem clamp(0.75rem, 2vw, 2rem) 3rem; }
     header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0.5rem; border-bottom: 2px solid var(--ink); margin-bottom: 1.25rem; }
     h1 { margin: 0 0 0.5rem; font-size: 1.6rem; }
     h2 { font-size: 1.15rem; margin: 0 0 0.75rem; }
@@ -35,7 +35,14 @@
     .output-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
     .table-wrap { overflow-x: auto; margin-top: 0.5rem; }
     table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
-    #results { min-width: 64rem; }
+    /* Results: the table scrolls inside its own box, so the sideways scrollbar stays on screen
+       and the column headings stay visible while scrolling down. */
+    #results-wrap { max-height: 70vh; overflow: auto; border: 1px solid var(--border); border-radius: 4px; }
+    #results { min-width: 56rem; font-size: 0.9rem; border-collapse: separate; border-spacing: 0; }
+    #results th, #results td { border-width: 0 1px 1px 0; padding: 0.4rem 0.5rem; }
+    #results thead th { position: sticky; top: 0; z-index: 1; border-top: 0; }
+    /* Long ids (PID, Patient ID) wrap instead of stretching their column. */
+    td.id { font-size: 0.8rem; word-break: break-all; min-width: 6rem; max-width: 9rem; }
     th, td { border: 1px solid var(--border); padding: 0.45rem 0.55rem; text-align: left; vertical-align: top; }
     thead th { background: #eef2f5; }
     tbody tr:nth-child(even) { background: #f8fafb; }
@@ -93,7 +100,7 @@
         </div>
         <p id="status" class="muted" role="status" aria-live="polite">Add at least one filter, fill it in, and select Search.</p>
         <p id="search-error" class="error" role="alert" hidden></p>
-        <div class="table-wrap">
+        <div class="table-wrap" id="results-wrap" hidden>
           <table id="results" hidden>
             <caption class="muted" style="text-align:left; padding-bottom:0.4rem;">Patients matching all filters. Select a name to open the record.</caption>
             <thead><tr id="results-head"></tr></thead>
@@ -601,12 +608,14 @@
           } else {
             td.textContent = cell;
             if (i >= 7 && i <= 10) td.className = "num";
+            if (i === 0 || i === row.length - 1) td.className = "id";
           }
           tr.appendChild(td);
         });
         body.appendChild(tr);
       });
       table.hidden = rows.length === 0;
+      document.getElementById("results-wrap").hidden = rows.length === 0;
       // Export waits until the counts are filled in (see runSearch).
       document.getElementById("export-btn").disabled = true;
     }
